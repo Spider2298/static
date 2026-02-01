@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Draggable Images with Pan & Zoom</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            background: #f0f0f0;
+        }
+        
+        #canvas {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            cursor: grab;
+            background: linear-gradient(45deg, #e0e0e0 25%, transparent 25%),
+                        linear-gradient(-45deg, #e0e0e0 25%, transparent 25%),
+                        linear-gradient(45deg, transparent 75%, #e0e0e0 75%),
+                        linear-gradient(-45deg, transparent 75%, #e0e0e0 75%);
+            background-size: 40px 40px;
+            background-position: 0 0, 0 20px, 20px -20px, -20px 0px;
+        }
+        
+        #canvas.grabbing {
+            cursor: grabbing;
+        }
+        
+        .image {
+            position: absolute;
+            width: 25%;
+            height: auto;
+            cursor: move;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            border-radius: 8px;
+            user-select: none;
+            touch-action: none;
+        }
+        
+        .image.active {
+            box-shadow: 0 8px 16px rgba(0,0,0,0.3);
+            z-index: 1000;
+            scale: 1.1;
+            transition: scale 0.1s ease-in-out;
+        }
+    </style>
+</head>
+<body>
+    <div id="canvas">
+        <img class="image" src="https://md.dishub.fyi/media/ed809cebefaf6c7c0b245f1692342ea4.jpg" 
+             style="left: 0; top: 0;" draggable="false">
+        <img class="image" src="https://md.dishub.fyi/media/ed809cebefaf6c7c0b245f1692342ea4.jpg" 
+             style="left: 25%; top: 0;" draggable="false">
+        <img class="image" src="https://md.dishub.fyi/media/ed809cebefaf6c7c0b245f1692342ea4.jpg" 
+             style="left: 50%; top: 0;" draggable="false">
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const images = document.querySelectorAll('.image');
+        
+        let scale = 1;
+        let panX = 0;
+        let panY = 0;
+        let isPanning = false;
+        let startX, startY;
+        let draggedImage = null;
+        let dragOffsetX, dragOffsetY;
+        let currentZIndex = 0;
+        
+        // Apply transform to canvas
+        function updateTransform() {
+            canvas.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+            canvas.style.transformOrigin = '0 0';
+        }
+        
+        // // Mouse wheel zoom
+        // canvas.addEventListener('wheel', (e) => {
+        //     e.preventDefault();
+        //     const delta = e.deltaY > 0 ? 0.9 : 1.1;
+        //     const newScale = scale * delta;
+            
+        //     if (newScale >= 0.5 && newScale <= 3) {
+        //         scale = newScale;
+        //         updateTransform();
+        //     }
+        // });
+        
+        // // Touch pinch zoom
+        // let lastDistance = 0;
+        // canvas.addEventListener('touchstart', (e) => {
+        //     if (e.touches.length === 2) {
+        //         const touch1 = e.touches[0];
+        //         const touch2 = e.touches[1];
+        //         lastDistance = Math.hypot(
+        //             touch2.clientX - touch1.clientX,
+        //             touch2.clientY - touch1.clientY
+        //         );
+        //     }
+        // });
+        
+        // canvas.addEventListener('touchmove', (e) => {
+        //     if (e.touches.length === 2) {
+        //         e.preventDefault();
+        //         const touch1 = e.touches[0];
+        //         const touch2 = e.touches[1];
+        //         const distance = Math.hypot(
+        //             touch2.clientX - touch1.clientX,
+        //             touch2.clientY - touch1.clientY
+        //         );
+                
+        //         if (lastDistance > 0) {
+        //             const delta = distance / lastDistance;
+        //             const newScale = scale * delta;
+                    
+        //             if (newScale >= 0.5 && newScale <= 3) {
+        //                 scale = newScale;
+        //                 updateTransform();
+        //             }
+        //         }
+        //         lastDistance = distance;
+        //     }
+        // });
+        
+        // // Canvas panning (background drag)
+        // canvas.addEventListener('mousedown', (e) => {
+        //     if (e.target === canvas) {
+        //         isPanning = true;
+        //         startX = e.clientX - panX;
+        //         startY = e.clientY - panY;
+        //         canvas.classList.add('grabbing');
+        //     }
+        // });
+        
+        // canvas.addEventListener('touchstart', (e) => {
+        //     if (e.target === canvas && e.touches.length === 1) {
+        //         isPanning = true;
+        //         startX = e.touches[0].clientX - panX;
+        //         startY = e.touches[0].clientY - panY;
+        //     }
+        // });
+        
+        // document.addEventListener('mousemove', (e) => {
+        //     if (isPanning) {
+        //         panX = e.clientX - startX;
+        //         panY = e.clientY - startY;
+        //         updateTransform();
+        //     }
+        // });
+        
+        // document.addEventListener('touchmove', (e) => {
+        //     if (isPanning && e.touches.length === 1) {
+        //         panX = e.touches[0].clientX - startX;
+        //         panY = e.touches[0].clientY - panY;
+        //         updateTransform();
+        //     }
+        // });
+        
+        // document.addEventListener('mouseup', () => {
+        //     isPanning = false;
+        //     canvas.classList.remove('grabbing');
+        // });
+        
+        // document.addEventListener('touchend', () => {
+        //     isPanning = false;
+        //     lastDistance = 0;
+        // });
+        
+        // Image dragging
+        images.forEach(image => {
+            image.addEventListener('mousedown', (e) => {
+                e.stopPropagation();
+                draggedImage = image;
+                image.classList.add('active');
+                currentZIndex++;
+                image.style.zIndex = currentZIndex;
+                const rect = image.getBoundingClientRect();
+                const canvasRect = canvas.getBoundingClientRect();
+                dragOffsetX = e.clientX - rect.left;
+                dragOffsetY = e.clientY - rect.top;
+            });
+            
+            image.addEventListener('touchstart', (e) => {
+                e.stopPropagation();
+                draggedImage = image;
+                image.classList.add('active');
+                currentZIndex++;
+                image.style.zIndex = currentZIndex;
+                const rect = image.getBoundingClientRect();
+                const touch = e.touches[0];
+                dragOffsetX = touch.clientX - rect.left;
+                dragOffsetY = touch.clientY - rect.top;
+            });
+        });
+        
+        document.addEventListener('mousemove', (e) => {
+            if (draggedImage) {
+                const canvasRect = canvas.getBoundingClientRect();
+                const x = (e.clientX - canvasRect.left - dragOffsetX) / scale;
+                const y = (e.clientY - canvasRect.top - dragOffsetY) / scale;
+                draggedImage.style.left = x + 'px';
+                draggedImage.style.top = y + 'px';
+            }
+        });
+        
+        document.addEventListener('touchmove', (e) => {
+            if (draggedImage && e.touches.length === 1) {
+                const canvasRect = canvas.getBoundingClientRect();
+                const touch = e.touches[0];
+                const x = (touch.clientX - canvasRect.left - dragOffsetX) / scale;
+                const y = (touch.clientY - canvasRect.top - dragOffsetY) / scale;
+                draggedImage.style.left = x + 'px';
+                draggedImage.style.top = y + 'px';
+            }
+        });
+        
+        document.addEventListener('mouseup', () => {
+            draggedImage.classList.remove('active');
+            draggedImage = null;
+        });
+        
+        document.addEventListener('touchend', () => {
+            draggedImage.classList.remove('active');
+            draggedImage = null;
+        });
+    </script>
+</body>
+</html>
